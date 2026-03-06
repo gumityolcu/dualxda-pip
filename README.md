@@ -8,13 +8,11 @@
 
 ```
 @article{yolcu2025dualxda,
-      title={DualXDA: Towards Sparse, Efficient and Explainable Data Attribution in Large AI Models}, 
+      title={Sparse, Efficient and Explainable Data Attribution with DualXDA}, 
       author={Galip Ümit Yolcu and Moritz Weckbecker and Thomas Wiegand and Wojciech Samek and Sebastian Lapuschkin},
       year={2025},
-      eprint={2402.12118},
-      archivePrefix={arXiv},
-      primaryClass={cs.LG},
-      url={https://arxiv.org/abs/2402.12118}, 
+      journal={Transactions of Machine Learning Research},
+      url={https://openreview.net/forum?id=qfx81N884A}, 
 }
 ```
 
