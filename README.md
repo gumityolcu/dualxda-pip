@@ -183,3 +183,7 @@ with DualDA(
         fname=f"xda_figure",
     )
 ```
+
+## Acknowledgements
+
+This project has received funding from the European Union’s Horizon Europe research and innovation programme under Grant Agreement No 101189689 (ACHILLES).
