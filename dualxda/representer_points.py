@@ -1,12 +1,12 @@
-import os
 import time
 
 import torch
 
-from .dualxda import DualDA
+from .base import KernelSurrogate
 
 
-class RepresenterPoints(DualDA):
+class RepresenterPoints(KernelSurrogate):
+    cache_coefficients = True
     name = "RepresenterPointsExplainer"
 
     def __init__(
@@ -23,6 +23,7 @@ class RepresenterPoints(DualDA):
         min_step=1e-10,
         verbose=True,
     ):
+        self.max_iter = max_iter
         self.lmbd = lmbd
         self.initial_step = initial_step
         self.line_search_beta = line_search_beta
@@ -34,12 +35,12 @@ class RepresenterPoints(DualDA):
             classifier_layer=classifier_layer,
             device=device,
             cache_dir=cache_dir,
-            C=None,
-            max_iter=max_iter,
         )
 
     @staticmethod
     def _soft_cross_entropy(logits, targets):
+        if logits.shape[1] == 1:
+            return torch.nn.functional.binary_cross_entropy_with_logits(logits, targets, reduction="sum")
         return -(targets * torch.log_softmax(logits, dim=1)).sum()
 
     def _objective(self, features, targets, weights):
@@ -67,7 +68,8 @@ class RepresenterPoints(DualDA):
         with torch.no_grad():
             for x, _ in loader:
                 logits = self.model(x.to(self.device))
-                targets.append(torch.softmax(logits, dim=1))
+                logits = logits.reshape(len(x), -1)
+                targets.append(torch.sigmoid(logits) if logits.shape[1] == 1 else torch.softmax(logits, dim=1))
 
         return torch.cat(targets, dim=0).to(self.device).float()
 
@@ -131,10 +133,14 @@ class RepresenterPoints(DualDA):
             )
 
         with torch.no_grad():
-            surrogate_probs = torch.softmax(features @ best_weights, dim=1)
+            logits = features @ best_weights
+            surrogate_probs = torch.sigmoid(logits) if logits.shape[1] == 1 else torch.softmax(logits, dim=1)
             coefficients = (surrogate_probs - targets) / (
                 -2.0 * self.lmbd * features.shape[0]
             )
+
+        if coefficients.shape[1] == 1:
+            coefficients = torch.cat((-coefficients, coefficients), dim=1)
 
         self.learned_weights = best_weights.T.contiguous()
         self.coefficients = coefficients.contiguous()
@@ -142,32 +148,6 @@ class RepresenterPoints(DualDA):
             features.shape[0], dtype=torch.bool, device=self.device
         )
 
-        os.makedirs(os.path.join(self.cache_dir, self.name), exist_ok=True)
-
-        torch.save(
-            self.learned_weights.cpu(),
-            os.path.join(self.cache_dir, self.name, "weights"),
-        )
-        torch.save(
-            self.coefficients.cpu(),
-            os.path.join(self.cache_dir, self.name, "coefficients"),
-        )
-        torch.save(
-            self._active_indices.cpu(),
-            os.path.join(self.cache_dir, self.name, "active_indices"),
-        )
-        torch.save(
-            self.samples.cpu(),
-            os.path.join(self.cache_dir, self.name, "samples"),
-        )
-        torch.save(
-            self.labels.cpu(),
-            os.path.join(self.cache_dir, self.name, "labels"),
-        )
-
         self.train_time = torch.tensor(time.time() - tstart, device=self.device)
-        torch.save(
-            self.train_time.cpu(),
-            os.path.join(self.cache_dir, self.name, "train_time"),
-        )
+        self._save_variables()
         return self.train_time

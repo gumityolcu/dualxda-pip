@@ -187,3 +187,30 @@ with DualDA(
 ## Acknowledgements
 
 This project has received funding from the European Union’s Horizon Europe research and innovation programme under Grant Agreement No 101189689 (ACHILLES).
+
+### Feature dot products and representer points
+
+`FeatDot` provides feature extraction, `attribute`, `self_influences`, and the
+same XDA visualization methods as `DualDA`. Its coefficients are all ones,
+so attribution is the dot product between test and training features. It does
+not save coefficients or read a surrogate cache.
+
+```python
+from dualxda import FeatDot, RepresenterPoints
+
+with FeatDot(model, train_dataset, layer_name, device) as da:
+    attributions = da.attribute(test_batch, target_classes)
+
+with RepresenterPoints(model, train_dataset, layer_name, device, cache_path) as da:
+    attributions = da.attribute(test_batch, target_classes)
+```
+
+`DualDA` and `RepresenterPoints` both inherit from `FeatDot`. They train their
+respective surrogates when no complete cache exists and reload cached values
+otherwise. Use a separate cache directory when changing the model, dataset,
+or training settings.
+
+Representer points supports multiclass logits and binary logits with shape
+`(batch, 1)` or `(batch,)`. For a single logit, training uses sigmoid targets
+and binary cross-entropy. Attribution target `1` explains the positive logit;
+target `0` uses the opposite sign. Binary labels must be 0 or 1.
