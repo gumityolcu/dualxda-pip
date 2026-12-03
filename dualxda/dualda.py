@@ -10,13 +10,11 @@ from .base import KernelSurrogate
 class DualDA(KernelSurrogate):
     """Feature attribution weighted by multiclass SVM dual coefficients."""
 
-    cache_coefficients = True
-
-    def __init__(self, model, dataset, classifier_layer, device, cache_dir,
-                 C=1.0, max_iter=1000000):
+    def __init__(self, model, dataset, classifier_layer, device, cache_dir=None,
+                 C=1.0, max_iter=1000000, features_dir=None):
         self.C = C
         self.max_iter = max_iter
-        super().__init__(model, dataset, classifier_layer, device, cache_dir)
+        super().__init__(model, dataset, classifier_layer, device, cache_dir, features_dir)
 
     def train(self):
         from sklearn_dual.svm import LinearSVC
@@ -50,10 +48,7 @@ class DualDA(KernelSurrogate):
         )
         self.coefficients = coefficients[self._active_indices]
 
-        self.samples = self.samples[self._active_indices]
-        self.labels = self.labels[self._active_indices]
         self.train_time = torch.tensor(time.time() - tstart, device=self.device)
-        self._save_variables()
 
     @property
     def name(self):

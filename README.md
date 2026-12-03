@@ -190,25 +190,45 @@ This project has received funding from the European Union’s Horizon Europe res
 
 ### Feature dot products and representer points
 
-`FeatDot` provides feature extraction, `attribute`, `self_influences`, and the
-same XDA visualization methods as `DualDA`. Its coefficients are all ones,
-so attribution is the dot product between test and training features. It does
-not save coefficients or read a surrogate cache.
+`KernelSurrogate` is the abstract base class for `Featdot`, `DualDA`, and
+`RepresenterPoints`. It provides feature extraction, `attribute`,
+`self_influences`, and XDA visualization. Each subclass implements `train`:
+`Featdot` sets unit coefficients, `DualDA` fits a multiclass SVM, and
+`RepresenterPoints` fits its regularized surrogate.
+
+All three accept independent `features_dir` and `cache_dir` arguments:
+
+- `features_dir` stores the full extracted `samples` and `labels`, shared across
+  attributors using the same model, dataset, and classifier layer.
+- `cache_dir` stores `weights`, `coefficients`, `active_indices`, and `train_time`.
+  Give DualDA and RepresenterPoints their own directories for each training
+  configuration. Featdot ignores `cache_dir`: its unit coefficients are always
+  created in memory and never loaded or saved.
+- For either argument, `None` means compute without saving. A nonexistent or
+  empty directory means compute and save. A nonempty directory must contain
+  every required file; otherwise a `FileNotFoundError` reports `missing cache`
+  and the missing path.
+
+Files are stored directly in the supplied directories, with no attributor-name
+subdirectory. SVM support-vector filtering does not change the shared features.
 
 ```python
-from dualxda import FeatDot, RepresenterPoints
+from dualxda import Featdot, DualDA, RepresenterPoints
 
-with FeatDot(model, train_dataset, layer_name, device) as da:
+features_dir = "./cache/features"
+with Featdot(model, train_dataset, layer_name, device,
+             features_dir=features_dir) as da:
     attributions = da.attribute(test_batch, target_classes)
 
-with RepresenterPoints(model, train_dataset, layer_name, device, cache_path) as da:
+with DualDA(model, train_dataset, layer_name, device,
+            cache_dir="./cache/svm", features_dir=features_dir) as da:
+    attributions = da.attribute(test_batch, target_classes)
+
+with RepresenterPoints(model, train_dataset, layer_name, device,
+                       cache_dir="./cache/representer",
+                       features_dir=features_dir) as da:
     attributions = da.attribute(test_batch, target_classes)
 ```
-
-`DualDA` and `RepresenterPoints` both inherit from `FeatDot`. They train their
-respective surrogates when no complete cache exists and reload cached values
-otherwise. Use a separate cache directory when changing the model, dataset,
-or training settings.
 
 Representer points supports multiclass logits and binary logits with shape
 `(batch, 1)` or `(batch,)`. For a single logit, training uses sigmoid targets

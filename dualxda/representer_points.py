@@ -6,7 +6,6 @@ from .base import KernelSurrogate
 
 
 class RepresenterPoints(KernelSurrogate):
-    cache_coefficients = True
     name = "RepresenterPointsExplainer"
 
     def __init__(
@@ -15,13 +14,14 @@ class RepresenterPoints(KernelSurrogate):
         dataset,
         classifier_layer,
         device,
-        cache_dir,
+        cache_dir=None,
         max_iter=3000,
         lmbd=0.003,
         initial_step=10.0,
         line_search_beta=0.5,
         min_step=1e-10,
         verbose=True,
+        features_dir=None,
     ):
         self.max_iter = max_iter
         self.lmbd = lmbd
@@ -35,6 +35,7 @@ class RepresenterPoints(KernelSurrogate):
             classifier_layer=classifier_layer,
             device=device,
             cache_dir=cache_dir,
+            features_dir=features_dir,
         )
 
     @staticmethod
@@ -149,5 +150,4 @@ class RepresenterPoints(KernelSurrogate):
         )
 
         self.train_time = torch.tensor(time.time() - tstart, device=self.device)
-        self._save_variables()
         return self.train_time
